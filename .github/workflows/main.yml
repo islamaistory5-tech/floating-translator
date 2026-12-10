@@ -1,4 +1,4 @@
-name: Build MB Translate APK
+name: Build MB Translate Release APK
 
 on:
   push:
@@ -18,18 +18,34 @@ jobs:
           java-version: '17'
           distribution: 'temurin'
 
+      - name: Prepare Release Keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > app/release.jks
+          else
+            keytool -genkeypair -v -keystore app/release.jks -storetype JKS \
+              -keyalg RSA -keysize 2048 -validity 10000 \
+              -alias mbtranslate -storepass MBTranslate2026! -keypass MBTranslate2026! \
+              -dname "CN=MB Translate, O=MB Translate, C=BD"
+          fi
+
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
 
-      - name: Build Debug APK
+      - name: Build Signed Release APK
         env:
           MB_API_KEY: ${{ secrets.MB_API_KEY }}
           MB_PROXY_URL: ${{ secrets.MB_PROXY_URL }}
-        run: gradle assembleDebug --no-daemon
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: gradle assembleRelease --no-daemon
 
-      - name: Upload APK
+      - name: Upload Release APK
         uses: actions/upload-artifact@v4
         with:
-          name: MBTranslate-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          name: MBTranslate-Release-APK
+          path: app/build/outputs/apk/release/app-release.apk
